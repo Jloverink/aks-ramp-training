@@ -57,7 +57,9 @@ function start(){
   };
   rec.onerror=function(e){err=e.error;};
   rec.onend=function(){rec=null; if(got)return;
-    idle(err==='not-allowed'||err==='service-not-allowed'?'Tap the mic and choose Allow. If it doesn\'t ask, turn the microphone on for this page in the browser\'s site settings.':err==='network'?'No connection for voice. Check the internet and tap the mic.':'I didn\'t hear anything. Tap the mic and try again.');};
+    idle(err==='not-allowed'||err==='service-not-allowed'?'Tap the mic and choose Allow. If it doesn\'t ask, turn the microphone on for this page in the browser\'s site settings.':err==='network'?'No connection for voice. Check the internet and tap the mic.':'I didn\'t hear anything. Tap the mic and try again.');
+    if(err&&err!=='no-speech'&&err!=='network'&&navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices)navigator.mediaDevices.enumerateDevices().then(function(d){
+      if(!rec&&!d.some(function(x){return x.kind==='audioinput';}))idle('This computer has no microphone plugged in. Plug in a headset, or use your phone.');});};
   try{rec.start();}catch(x){rec=null;idle('Tap the mic to talk.');}
 }
 $('go').onclick=start;
