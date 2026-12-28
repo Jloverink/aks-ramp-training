@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>AKS Mail Mic</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;background:#0b3a5b;color:#fff;font:20px/1.4 "Segoe UI",Roboto,Arial,sans-serif;text-align:center}
+h1{margin:0;font-size:22px}
+#go{width:180px;height:180px;border-radius:50%;border:5px solid #fff;background:#0f6f8c;color:#fff;cursor:pointer;display:grid;place-items:center}
+#go svg{width:84px;height:84px}#go.on{background:#a3211b;animation:p 1s ease-in-out infinite alternate}
+@keyframes p{to{transform:scale(1.06)}}@media(prefers-reduced-motion:reduce){#go.on{animation:none}}
+#go:focus-visible,#no:focus-visible{outline:4px solid #f2a900;outline-offset:4px}
+#msg{margin:0;font-weight:700;max-width:420px}#txt{margin:0;min-height:1.4em;font-size:26px;font-weight:700;color:#ffe08a}
+#no{background:#fff;color:#0b3a5b;border:0;border-radius:8px;font:inherit;font-weight:700;padding:10px 24px;min-height:48px;cursor:pointer}
+</style>
+</head>
+<body>
+<h1 id="h"></h1>
+<button id="go" aria-label="Talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/></svg></button>
+<p id="msg" role="status">Starting...</p>
+<p id="txt"></p>
+<button id="no">Cancel</button>
+<script>
+// Listens once and hands the words back to the Mail and UPS page. Stores nothing, has no access to the sheets.
+var APP='https://script.google.com/a/macros/flyalaskaseaplanes.com/s/AKfycbx-dWrZDGeegYXATjy4SANmHEA88VYTjb00-lL1w1fllP-vrA7uSUfjwALp8fpYpB8g8g/exec';
+var q=new URLSearchParams(location.search),$=function(i){return document.getElementById(i);};
+var st={t:q.get('t')==='ups'?'ups':'mail',m:q.get('m')==='out'?'out':'in',d:/^[1-4]$/.test(q.get('d')||'')?q.get('d'):'',day:/^\d{4}-\d\d-\d\d$/.test(q.get('day')||'')?q.get('day'):''};
+var forceBack=q.get('back')==='1',host=null,rec=null,done=false;
+$('h').textContent=(st.t==='ups'?'UPS':'Mail')+(st.m==='out'?', moved out':', came in');
+window.addEventListener('message',function(e){
+  if(/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)&&e.data&&e.data.aks==='hello')host={w:e.source,o:e.origin};
+});
+function back(alts){
+  var p=new URLSearchParams(); Object.keys(st).forEach(function(k){if(st[k])p.set(k,st[k]);});
+  if(alts)p.set('say',alts.map(function(a){return a.replace(/\|/g,' ');}).join('|'));
+  location.replace(APP+'?'+p);
+}
+function send(alts){
+  if(done)return; done=true; $('msg').textContent='Got it. Taking you back.';
+  if(forceBack){back(alts);return;}
+  var n=0;(function go(){
+    if(host){try{host.w.postMessage({aks:'heard',alts:alts},host.o);setTimeout(function(){window.close();},150);return;}catch(e){}}
+    if(n++<8)setTimeout(go,250); else back(alts);
+  })();
+}
+var Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
+function idle(m){$('go').className='';$('msg').textContent=m;}
+function start(){
+  if(done)return; if(rec){rec.stop();return;}
+  if(!Rec){idle('This browser can\'t listen. Open the page in Chrome.');return;}
+  var err='',got=false; rec=new Rec(); rec.lang='en-US'; rec.interimResults=true; rec.maxAlternatives=5;
+  rec.onstart=function(){$('go').className='on';$('txt').textContent='';$('msg').textContent=st.m==='out'?'Listening. Say "300 for Haines on 755".':'Listening. Say "300 for Haines".';};
+  rec.onresult=function(e){
+    var r=e.results[e.results.length-1]; $('txt').textContent=r[0].transcript;
+    if(r.isFinal){got=true;var a=[];for(var i=0;i<r.length;i++)a.push(r[i].transcript.trim().slice(0,200));send(a);}
+  };
+  rec.onerror=function(e){err=e.error;};
+  rec.onend=function(){rec=null; if(got)return;
+    idle(err==='not-allowed'||err==='service-not-allowed'?'Tap the mic and choose Allow. If it doesn\'t ask, turn the microphone on for this page in the browser\'s site settings.':err==='network'?'No connection for voice. Check the internet and tap the mic.':'I didn\'t hear anything. Tap the mic and try again.');};
+  try{rec.start();}catch(x){rec=null;idle('Tap the mic to talk.');}
+}
+$('go').onclick=start;
+$('no').onclick=function(){done=true;if(forceBack)back(null);else{window.close();setTimeout(function(){back(null);},300);}};
+start();
+</script>
+</body>
+</html>
